@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Diabetes Risk Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/static/styles.css?v=7" />
+  </head>
+  <body class="neu-ground">
+    <div class="app-shell">
+      <!-- Left Floating Neumorphic Sidebar -->
+      <aside class="sidebar neu" aria-label="Dashboard navigation">
+        <div class="sidebar-brand">
+          <span class="brand-title">Diabetes Risk</span>
+          <span class="brand-pill neu-pressed">ML</span>
+        </div>
+
+        <div class="sidebar-search neu-pressed">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
+          <span>Random Forest</span>
+        </div>
+
+        <div class="nav-section">
+          <div class="nav-label">OVERVIEW</div>
+          <a href="#screener" class="nav-item active" data-section="screener">
+            <span class="nav-indicator"></span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+              <polyline points="9 22 9 12 15 12 15 22"></polyline>
+            </svg>
+            <span>Risk Screener</span>
+          </a>
+          <a href="#factors-section" class="nav-item" data-section="factors-section">
+            <span class="nav-indicator"></span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
+            </svg>
+            <span>Clinical Factors</span>
+          </a>
+          <a href="#importance-section" class="nav-item" data-section="importance-section">
+            <span class="nav-indicator"></span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="18" y1="20" x2="18" y2="10"></line>
+              <line x1="12" y1="20" x2="12" y2="4"></line>
+              <line x1="6" y1="20" x2="6" y2="14"></line>
+            </svg>
+            <span>Feature Weights</span>
+          </a>
+        </div>
+
+        <div class="nav-section">
+          <div class="nav-label">RESOURCES</div>
+          <a
+            href="https://github.com/amandalpn/diabetes-prediction-random-forest-big-data-analytic/blob/main/diabetes_random_forest.ipynb"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="nav-item"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+            </svg>
+            <span>Colab Notebook</span>
+          </a>
+          <a
+            href="https://github.com/amandalpn/diabetes-prediction-random-forest-big-data-analytic"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="nav-item"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <polyline points="16 18 22 12 16 6"></polyline>
+              <polyline points="8 6 2 12 8 18"></polyline>
+            </svg>
+            <span>Source Repo</span>
+          </a>
+        </div>
+
+        <div class="sidebar-user neu">
+          <div class="avatar-circle">AL</div>
+          <div class="user-meta">
+            <div class="user-name">Amanda Listiana</div>
+            <div class="user-role">Big Data Analytics</div>
+          </div>
+          <span class="online-dot" aria-hidden="true"></span>
+        </div>
+      </aside>
+
+      <!-- Main Workspace -->
+      <main id="screener" class="main-content">
+        <header class="page-header">
+          <div>
+            <h1>Diabetes Risk Screener</h1>
+            <p class="page-subtitle">Clinical prediction pipeline with SMOTE balancing and Random Forest</p>
+          </div>
+          <div class="header-actions">
+            <div class="preset-bar neu" role="group" aria-label="Sample presets">
+              <button type="button" class="preset-btn" data-preset="low">Low Risk</button>
+              <button type="button" class="preset-btn" data-preset="moderate">Borderline</button>
+              <button type="button" class="preset-btn" data-preset="high">High Risk</button>
+            </div>
+            <button type="submit" form="predict-form" id="submit-btn" class="btn-primary-neu">
+              Run Screening
+            </button>
+          </div>
+        </header>
+
+        <!-- Top 4 KPI Cards -->
+        <section class="kpi-grid" aria-label="Model performance metrics">
+          <div class="kpi-card neu">
+            <div class="kpi-top">
+              <span class="kpi-title">Test Accuracy</span>
+              <span class="kpi-pill green">Validated</span>
+            </div>
+            <div class="kpi-bottom">
+              <div>
+                <div class="kpi-val mono" id="metric-accuracy">94.9%</div>
+                <div class="kpi-sub">20% holdout split</div>
+              </div>
+              <svg class="sparkline" viewBox="0 0 80 28" aria-hidden="true">
+                <polyline fill="none" stroke="#1d6ce0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="4,24 22,19 38,21 56,11 76,5" />
+                <circle cx="76" cy="5" r="2.8" fill="#1d6ce0" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="kpi-card neu">
+            <div class="kpi-top">
+              <span class="kpi-title">Positive Recall</span>
+              <span class="kpi-pill green">SMOTE</span>
+            </div>
+            <div class="kpi-bottom">
+              <div>
+                <div class="kpi-val mono" id="metric-recall">79.0%</div>
+                <div class="kpi-sub">sensitivity score</div>
+              </div>
+              <svg class="sparkline" viewBox="0 0 80 28" aria-hidden="true">
+                <polyline fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="4,22 20,17 38,20 56,10 76,7" />
+                <circle cx="76" cy="7" r="2.8" fill="#16a34a" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="kpi-card neu">
+            <div class="kpi-top">
+              <span class="kpi-title">Positive F1</span>
+              <span class="kpi-pill teal">GridCV</span>
+            </div>
+            <div class="kpi-bottom">
+              <div>
+                <div class="kpi-val mono" id="metric-f1">0.73</div>
+                <div class="kpi-sub">5-fold cross val</div>
+              </div>
+              <svg class="sparkline" viewBox="0 0 80 28" aria-hidden="true">
+                <polyline fill="none" stroke="#0d9488" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="4,10 24,14 42,11 60,18 76,12" />
+                <circle cx="76" cy="12" r="2.8" fill="#0d9488" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="kpi-card neu">
+            <div class="kpi-top">
+              <span class="kpi-title">Clinical Records</span>
+              <span class="kpi-pill rose">Cleaned</span>
+            </div>
+            <div class="kpi-bottom">
+              <div>
+                <div class="kpi-val mono" id="dataset-count">96,128</div>
+                <div class="kpi-sub">deduplicated rows</div>
+              </div>
+              <svg class="sparkline" viewBox="0 0 80 28" aria-hidden="true">
+                <polyline fill="none" stroke="#db2777" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="4,8 22,12 40,15 58,20 76,22" />
+                <circle cx="76" cy="22" r="2.8" fill="#db2777" />
+              </svg>
+            </div>
+          </div>
+        </section>
+
+        <!-- Main Bento Grid -->
+        <div class="bento-grid">
+          <!-- Left Stack: Patient Clinical Profile + Clinical Factor Breakdown -->
+          <div class="left-stack">
+            <section class="panel neu" aria-labelledby="form-heading">
+            <div class="panel-head">
+              <div>
+                <h2 id="form-heading">Patient Clinical Profile</h2>
+                <p class="panel-sub">8 clinical parameters · instant Random Forest inference</p>
+              </div>
+              <span class="live-pill neu-pressed">
+                <span class="live-dot"></span> Ready
+              </span>
+            </div>
+
+            <form id="predict-form" class="form-grid">
+              <div class="field">
+                <label for="gender">Gender</label>
+                <select id="gender" name="gender" class="neu-input neu-pressed" required>
+                  <option value="Female">Female</option>
+                  <option value="Male">Male</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="age">Age <span class="unit">(years)</span></label>
+                <input id="age" name="age" type="number" class="neu-input neu-pressed" min="0" max="120" step="1" value="34" required />
+              </div>
+
+              <div class="field">
+                <label for="bmi">BMI <span class="unit">(kg/m&sup2;)</span></label>
+                <input id="bmi" name="bmi" type="number" class="neu-input neu-pressed" min="10" max="90" step="0.1" value="23.4" required />
+                <span class="hint">Normal: 18.5 to 24.9</span>
+              </div>
+
+              <div class="field">
+                <label for="smoking_history">Smoking History</label>
+                <select id="smoking_history" name="smoking_history" class="neu-input neu-pressed" required>
+                  <option value="non-smoker">Non-smoker</option>
+                  <option value="past_smoker">Past smoker</option>
+                  <option value="current">Current smoker</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="HbA1c_level">HbA1c Level <span class="unit">(%)</span></label>
+                <input id="HbA1c_level" name="HbA1c_level" type="number" class="neu-input neu-pressed" min="3.0" max="15.0" step="0.1" value="5.4" required />
+                <span class="hint">Normal: below 5.7%</span>
+              </div>
+
+              <div class="field">
+                <label for="blood_glucose_level">Blood Glucose <span class="unit">(mg/dL)</span></label>
+                <input id="blood_glucose_level" name="blood_glucose_level" type="number" class="neu-input neu-pressed" min="40" max="500" step="1" value="105" required />
+                <span class="hint">Baseline: below 140 mg/dL</span>
+              </div>
+
+              <div class="toggle-card neu">
+                <div>
+                  <div class="toggle-title">Hypertension</div>
+                  <div class="hint">High blood pressure</div>
+                </div>
+                <label class="neu-switch">
+                  <input id="hypertension" name="hypertension" type="checkbox" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-card neu">
+                <div>
+                  <div class="toggle-title">Heart Disease</div>
+                  <div class="hint">Cardiovascular history</div>
+                </div>
+                <label class="neu-switch">
+                  <input id="heart_disease" name="heart_disease" type="checkbox" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </form>
+          </section>
+
+            <!-- Clinical Factor Breakdown -->
+            <section id="factors-section" class="panel neu factors-panel">
+              <div class="panel-head compact">
+                <div>
+                  <h2>Clinical Factor Breakdown</h2>
+                  <p class="panel-sub">Threshold evaluation for the submitted patient profile</p>
+                </div>
+              </div>
+              <div id="factors-list" class="factors-grid"></div>
+            </section>
+          </div>
+
+          <!-- Right Top: Radial Risk Gauge -->
+          <div class="right-stack">
+            <section class="panel neu" aria-live="polite">
+              <div class="panel-head">
+                <div>
+                  <h2>Risk Probability</h2>
+                  <p class="panel-sub" id="risk-binary">Class 0 (Negative)</p>
+                </div>
+                <span id="risk-badge" class="risk-pill low">Low Risk</span>
+              </div>
+
+              <div class="gauge-wrap">
+                <svg class="donut-gauge" viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="donut-track" cx="60" cy="60" r="48"></circle>
+                  <circle id="donut-ring" class="donut-fill low" cx="60" cy="60" r="48" stroke-dasharray="301.59" stroke-dashoffset="298"></circle>
+                </svg>
+                <div class="gauge-center">
+                  <span class="gauge-val mono" id="prob-percent">0.8%</span>
+                  <span class="gauge-label">probability</span>
+                </div>
+              </div>
+
+              <p id="result-summary" class="result-summary">
+                The model estimates a low likelihood of diabetes given the current clinical profile.
+              </p>
+            </section>
+
+            <!-- Right Bottom: Feature Importance -->
+            <section id="importance-section" class="panel neu">
+              <div class="panel-head compact">
+                <div>
+                  <h2>Feature Importance</h2>
+                  <p class="panel-sub">Top predictors in Random Forest</p>
+                </div>
+              </div>
+              <div id="importance-list" class="importance-list"></div>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script src="/static/app.js?v=4"></script>
+  </body>
+</html>

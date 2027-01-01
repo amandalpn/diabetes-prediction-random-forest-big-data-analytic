@@ -1,0 +1,13 @@
+# macOS & Windows
+.DS_Store
+Thumbs.db
+
+# Python & Virtual Environment
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+env/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
