@@ -85,7 +85,7 @@ def _interpret_factors(payload: PredictionInput) -> list[dict]:
 
 @app.get("/")
 def read_index():
-    return FileResponse(STATIC_DIR / "index.html")
+    return FileResponse(BASE_DIR / "index.html")
 
 
 @app.get("/api/metrics")

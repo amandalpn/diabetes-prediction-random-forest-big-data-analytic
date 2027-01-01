@@ -16,6 +16,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 BASE_DIR = Path(__file__).resolve().parent
 DATA_PATH = BASE_DIR / "diabetes_prediction_dataset.csv"
 ARTIFACTS_DIR = BASE_DIR / "artifacts"
+STATIC_DIR = BASE_DIR / "static"
 
 
 def recategorize_smoking(smoking_status: str) -> str:
@@ -24,6 +25,41 @@ def recategorize_smoking(smoking_status: str) -> str:
     if smoking_status == "current":
         return "current"
     return "past_smoker"
+
+
+def export_browser_model(pipeline: imbPipeline, output_path: Path) -> None:
+    """Export fitted preprocessor and Random Forest trees to compact JSON for static hosting."""
+    preprocessor = pipeline.named_steps["preprocessor"]
+    scaler = preprocessor.named_transformers_["num"]
+    encoder = preprocessor.named_transformers_["cat"]
+    rf = pipeline.named_steps["classifier"]
+
+    trees = []
+    for est in rf.estimators_:
+        tree = est.tree_
+        probs = []
+        for val in tree.value:
+            counts = val[0]
+            total = float(counts[0] + counts[1])
+            probs.append(round(float(counts[1] / total) if total > 0 else 0.0, 6))
+        trees.append(
+            {
+                "f": [int(x) for x in tree.feature],
+                "t": [round(float(x), 6) for x in tree.threshold],
+                "l": [int(x) for x in tree.children_left],
+                "r": [int(x) for x in tree.children_right],
+                "p": probs,
+            }
+        )
+
+    payload = {
+        "num_features": ["age", "bmi", "HbA1c_level", "blood_glucose_level", "hypertension", "heart_disease"],
+        "scaler_mean": [round(float(x), 6) for x in scaler.mean_],
+        "scaler_scale": [round(float(x), 6) for x in scaler.scale_],
+        "cat_categories": [[str(c) for c in cats] for cats in encoder.categories_],
+        "trees": trees,
+    }
+    output_path.write_text(json.dumps(payload, separators=(",", ":")))
 
 
 def main() -> None:
@@ -95,6 +131,7 @@ def main() -> None:
     )[:6]
 
     ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+    STATIC_DIR.mkdir(parents=True, exist_ok=True)
     joblib.dump(pipeline, ARTIFACTS_DIR / "model_pipeline.joblib")
 
     metrics = {
@@ -105,8 +142,11 @@ def main() -> None:
         "positive_f1": round(float(report["1"]["f1-score"]), 4),
         "top_features": top_features,
     }
-    (ARTIFACTS_DIR / "model_metrics.json").write_text(json.dumps(metrics, indent=2))
-    print("Saved model_pipeline.joblib and model_metrics.json:", metrics["accuracy"])
+    metrics_json = json.dumps(metrics, indent=2)
+    (ARTIFACTS_DIR / "model_metrics.json").write_text(metrics_json)
+    (STATIC_DIR / "model_metrics.json").write_text(metrics_json)
+    export_browser_model(pipeline, STATIC_DIR / "model.json")
+    print("Saved artifacts + static/model.json:", metrics["accuracy"])
 
 
 if __name__ == "__main__":

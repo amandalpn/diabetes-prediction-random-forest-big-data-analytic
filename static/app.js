@@ -33,10 +33,107 @@ const PRESETS = {
 
 const form = document.getElementById('predict-form');
 const submitBtn = document.getElementById('submit-btn');
+let cachedBrowserModel = null;
+
+async function loadBrowserModel() {
+  if (cachedBrowserModel) return cachedBrowserModel;
+  const res = await fetch('./static/model.json');
+  if (!res.ok) throw new Error('Unable to load static/model.json');
+  cachedBrowserModel = await res.json();
+  return cachedBrowserModel;
+}
+
+function interpretFactors(payload) {
+  const factors = [];
+
+  if (payload.HbA1c_level >= 6.5) {
+    factors.push({ name: 'HbA1c Level', value: `${payload.HbA1c_level.toFixed(1)}%`, status: 'high', note: 'Above 6.5% clinical threshold (strongest model predictor).' });
+  } else if (payload.HbA1c_level >= 5.7) {
+    factors.push({ name: 'HbA1c Level', value: `${payload.HbA1c_level.toFixed(1)}%`, status: 'moderate', note: 'Within 5.7% to 6.4% pre-diabetic range.' });
+  } else {
+    factors.push({ name: 'HbA1c Level', value: `${payload.HbA1c_level.toFixed(1)}%`, status: 'normal', note: 'Within normal glycemic range (< 5.7%).' });
+  }
+
+  if (payload.blood_glucose_level >= 140) {
+    factors.push({ name: 'Blood Glucose', value: `${Math.round(payload.blood_glucose_level)} mg/dL`, status: 'high', note: 'Elevated glucose level (>= 140 mg/dL).' });
+  } else {
+    factors.push({ name: 'Blood Glucose', value: `${Math.round(payload.blood_glucose_level)} mg/dL`, status: 'normal', note: 'Within typical baseline range (< 140 mg/dL).' });
+  }
+
+  if (payload.bmi >= 30) {
+    factors.push({ name: 'BMI', value: payload.bmi.toFixed(1), status: 'high', note: 'Obesity range (>= 30.0), increases metabolic risk.' });
+  } else if (payload.bmi >= 25) {
+    factors.push({ name: 'BMI', value: payload.bmi.toFixed(1), status: 'moderate', note: 'Overweight range (25.0 to 29.9).' });
+  } else {
+    factors.push({ name: 'BMI', value: payload.bmi.toFixed(1), status: 'normal', note: 'Healthy or lean range (< 25.0).' });
+  }
+
+  if (payload.age >= 45 || payload.hypertension === 1 || payload.heart_disease === 1) {
+    const notes = [];
+    if (payload.age >= 45) notes.push(`age ${Math.round(payload.age)}`);
+    if (payload.hypertension === 1) notes.push('hypertension');
+    if (payload.heart_disease === 1) notes.push('heart disease');
+    factors.push({ name: 'Clinical History', value: notes.join(', '), status: 'moderate', note: 'Additional demographic or cardiovascular risk factors present.' });
+  } else {
+    factors.push({ name: 'Clinical History', value: 'No comorbidities', status: 'normal', note: 'No hypertension or heart disease reported.' });
+  }
+
+  return factors;
+}
+
+async function predictLocally(payload) {
+  const model = await loadBrowserModel();
+  const numVals = model.num_features.map((key, idx) => {
+    const raw = Number(payload[key]);
+    return (raw - model.scaler_mean[idx]) / model.scaler_scale[idx];
+  });
+  const genderVec = model.cat_categories[0].map((c) => (c === payload.gender ? 1 : 0));
+  const smokingVec = model.cat_categories[1].map((c) => (c === payload.smoking_history ? 1 : 0));
+  const features = numVals.concat(genderVec, smokingVec);
+
+  let probSum = 0;
+  for (const tree of model.trees) {
+    let node = 0;
+    while (tree.l[node] !== -1) {
+      const fIdx = tree.f[node];
+      node = features[fIdx] <= tree.t[node] ? tree.l[node] : tree.r[node];
+    }
+    probSum += tree.p[node];
+  }
+
+  const proba = probSum / model.trees.length;
+  const pred = proba >= 0.5 ? 1 : 0;
+
+  let riskLevel = 'Low Risk';
+  let riskCode = 'low';
+  let summary = 'The model estimates a low likelihood of diabetes given the current clinical profile.';
+  if (proba >= 0.6) {
+    riskLevel = 'Elevated Risk';
+    riskCode = 'high';
+    summary = 'The model estimates an elevated likelihood of diabetes based on the submitted clinical markers. Clinical follow-up is recommended.';
+  } else if (proba >= 0.3) {
+    riskLevel = 'Moderate Risk';
+    riskCode = 'moderate';
+    summary = 'The model indicates borderline risk signals. Monitoring HbA1c, blood glucose, and lifestyle factors is advisable.';
+  }
+
+  return {
+    prediction: pred,
+    probability: Number(proba.toFixed(4)),
+    probability_percent: Number((proba * 100).toFixed(1)),
+    risk_level: riskLevel,
+    risk_code: riskCode,
+    summary,
+    factors: interpretFactors(payload),
+  };
+}
 
 async function loadMetrics() {
   try {
-    const res = await fetch('/api/metrics');
+    let res = await fetch('/api/metrics').catch(() => null);
+    if (!res || !res.ok) {
+      res = await fetch('./static/model_metrics.json');
+    }
     if (!res.ok) return;
     const data = await res.json();
 
@@ -142,13 +239,21 @@ async function runPrediction() {
   };
 
   try {
-    const res = await fetch('/api/predict', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error('Prediction request failed');
-    const data = await res.json();
+    let data = null;
+    try {
+      const res = await fetch('/api/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) data = await res.json();
+    } catch (_) {
+      data = null;
+    }
+
+    if (!data) {
+      data = await predictLocally(payload);
+    }
     renderResult(data);
   } catch (err) {
     document.getElementById('result-summary').textContent =

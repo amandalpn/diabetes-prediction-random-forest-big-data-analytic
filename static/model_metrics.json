@@ -1,0 +1,33 @@
+{
+  "dataset_rows_cleaned": 96128,
+  "accuracy": 0.9488,
+  "positive_precision": 0.6817,
+  "positive_recall": 0.7895,
+  "positive_f1": 0.7317,
+  "top_features": [
+    {
+      "feature": "HbA1c Level",
+      "importance": 0.44
+    },
+    {
+      "feature": "Blood Glucose",
+      "importance": 0.3337
+    },
+    {
+      "feature": "Age",
+      "importance": 0.1199
+    },
+    {
+      "feature": "BMI",
+      "importance": 0.0521
+    },
+    {
+      "feature": "Hypertension",
+      "importance": 0.0263
+    },
+    {
+      "feature": "Heart Disease",
+      "importance": 0.0154
+    }
+  ]
+}
